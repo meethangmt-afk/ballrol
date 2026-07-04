@@ -1,0 +1,1262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>⚽ Ball Roll — Soccer Skin Gacha</title>
+  <meta name="description" content="Roll for unique pixel-art soccer ball skins across five rarities: Common, Rare, Epic, Legendary, and Secret!"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+  <style>
+    /* ── Reset & Tokens ─────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #f0eaf8;
+      --panel:     #ffffff;
+      --border:    #d4c8e8;
+      --text:      #5a4a7a;
+      --subtext:   #9b8ab8;
+
+      --common:    #b8d4b8;
+      --common-d:  #6a9e6a;
+      --rare:      #b8ccf0;
+      --rare-d:    #4a7ad4;
+      --epic:      #e0b8f0;
+      --epic-d:    #9a4ad4;
+      --legendary: #f0dca8;
+      --legendary-d:#c8940a;
+      --secret:    #d8b8f0;
+      --secret-d:  #7a1ad4;
+
+      --btn:       #c8a8e8;
+      --btn-hover: #b898d8;
+      --btn-press: #a888c8;
+
+      --shadow:    0 4px 20px rgba(160,120,220,.15);
+      --radius:    16px;
+      --pixel:     4px; /* pixel-art scale unit */
+    }
+
+    body {
+      font-family: 'Nunito', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow-x: hidden;
+    }
+
+    /* ── Stars background ───────────────────────────── */
+    #stars-bg {
+      position: fixed; inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+    .star {
+      position: absolute;
+      width: 3px; height: 3px;
+      background: #c8b8e8;
+      border-radius: 50%;
+      animation: twinkle var(--dur, 3s) ease-in-out infinite alternate;
+      opacity: 0.4;
+    }
+    @keyframes twinkle { from { opacity:.15 } to { opacity:.6 } }
+
+    /* ── Layout ─────────────────────────────────────── */
+    .app {
+      position: relative; z-index: 1;
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      grid-template-rows: auto 1fr auto;
+      gap: 20px;
+      width: 100%;
+      max-width: 1200px;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    /* ── Header ─────────────────────────────────────── */
+    header {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 14px 0 8px;
+    }
+    header h1 {
+      font-family: 'Press Start 2P', monospace;
+      font-size: clamp(14px, 2.5vw, 22px);
+      color: var(--text);
+      text-shadow: 3px 3px 0 #d4c8e8, 5px 5px 0 #c0b0dc;
+      letter-spacing: 2px;
+    }
+    header p {
+      margin-top: 8px;
+      font-size: 13px;
+      color: var(--subtext);
+    }
+
+    /* ── Main stage ─────────────────────────────────── */
+    .stage {
+      background: var(--panel);
+      border: 2px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      padding: 32px 24px;
+      min-height: 420px;
+    }
+
+    /* ── Result display ─────────────────────────────── */
+    .result-area {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .ball-display {
+      position: relative;
+      width: 160px; height: 160px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .ball-display canvas {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      width: 128px; height: 128px;
+      transform: scale(1);
+      transition: transform .12s;
+      filter: drop-shadow(0 6px 12px rgba(0,0,0,.18));
+    }
+    .ball-display.rolling canvas {
+      animation: spinBounce .55s cubic-bezier(.36,.07,.19,.97) forwards;
+    }
+    @keyframes spinBounce {
+      0%   { transform: scale(.8) rotate(0deg); opacity:.5 }
+      50%  { transform: scale(1.15) rotate(200deg); opacity:1 }
+      80%  { transform: scale(.95) rotate(340deg) }
+      100% { transform: scale(1) rotate(360deg) }
+    }
+
+    .result-name {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 11px;
+      color: var(--text);
+      text-align: center;
+      line-height: 1.6;
+    }
+    .result-rarity {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      padding: 4px 14px;
+      border-radius: 40px;
+      text-transform: uppercase;
+    }
+    .result-rarity.common    { background: var(--common);    color: var(--common-d); }
+    .result-rarity.rare      { background: var(--rare);      color: var(--rare-d); }
+    .result-rarity.epic      { background: var(--epic);      color: var(--epic-d); }
+    .result-rarity.legendary { background: var(--legendary); color: var(--legendary-d); }
+    .result-rarity.secret    { background: linear-gradient(90deg,#e8b8f8,#b8c8f8,#b8f8e8,#f8f8b8,#f8b8c8); color: #5a1a8a; animation: prismatic 2s linear infinite; background-size: 300%; }
+    @keyframes prismatic { 0%{background-position:0%} 100%{background-position:300%} }
+
+    .result-new-badge {
+      font-size: 11px;
+      font-weight: 800;
+      background: #f8d8b8;
+      color: #c87820;
+      padding: 3px 10px;
+      border-radius: 20px;
+      border: 2px solid #f8b880;
+      display: none;
+    }
+    .result-new-badge.show { display: inline-block; animation: popIn .3s ease; }
+    @keyframes popIn { 0%{transform:scale(0)} 70%{transform:scale(1.2)} 100%{transform:scale(1)} }
+
+    /* ── Stats row ─────────────────────────────────── */
+    .stats-row {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .stat-chip {
+      background: var(--bg);
+      border: 2px solid var(--border);
+      border-radius: 40px;
+      padding: 6px 16px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--subtext);
+    }
+    .stat-chip span { color: var(--text); }
+
+    /* ── Roll button ────────────────────────────────── */
+    .roll-section {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 10px;
+    }
+
+    #roll-btn {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 13px;
+      cursor: pointer;
+      background: linear-gradient(160deg, #d8b8f8, #b8c8f8);
+      color: #4a2a7a;
+      border: 3px solid #b0a0d8;
+      border-radius: 14px;
+      padding: 16px 56px;
+      box-shadow: 0 6px 0 #a090c8, 0 8px 20px rgba(160,120,220,.3);
+      transition: all .1s;
+      position: relative;
+      top: 0;
+      letter-spacing: 1px;
+    }
+    #roll-btn:hover {
+      background: linear-gradient(160deg, #e0c8ff, #c8d8ff);
+      top: -2px;
+      box-shadow: 0 8px 0 #a090c8, 0 10px 24px rgba(160,120,220,.35);
+    }
+    #roll-btn:active, #roll-btn.pressed {
+      top: 4px;
+      box-shadow: 0 2px 0 #a090c8, 0 4px 10px rgba(160,120,220,.2);
+    }
+    #roll-btn:disabled {
+      opacity: .6;
+      cursor: not-allowed;
+      top: 4px;
+      box-shadow: 0 2px 0 #a090c8;
+    }
+
+    /* ── Collection panel ───────────────────────────── */
+    .collection {
+      grid-row: 2;
+      background: var(--panel);
+      border: 2px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow-y: auto;
+      max-height: 70vh;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+    .collection::-webkit-scrollbar { width: 6px; }
+    .collection::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+
+    .col-header {
+      padding: 16px 20px 12px;
+      border-bottom: 2px solid var(--bg);
+      position: sticky; top: 0;
+      background: var(--panel);
+      z-index: 2;
+    }
+    .col-header h2 {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 9px;
+      color: var(--text);
+      letter-spacing: 1px;
+    }
+    .col-header .col-progress {
+      margin-top: 8px;
+      font-size: 11px;
+      color: var(--subtext);
+    }
+    .progress-bar {
+      margin-top: 6px;
+      height: 8px;
+      background: var(--bg);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #c8a8e8, #a8c8f8);
+      border-radius: 10px;
+      transition: width .4s ease;
+    }
+
+    .rarity-section { padding: 10px 16px; }
+    .rarity-label {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 7px;
+      letter-spacing: 1px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      display: inline-block;
+      margin-bottom: 8px;
+    }
+    .rarity-label.common    { background: var(--common);    color: var(--common-d); }
+    .rarity-label.rare      { background: var(--rare);      color: var(--rare-d); }
+    .rarity-label.epic      { background: var(--epic);      color: var(--epic-d); }
+    .rarity-label.legendary { background: var(--legendary); color: var(--legendary-d); }
+    .rarity-label.secret    { background: linear-gradient(90deg,#e8b8f8,#b8c8f8,#b8f8e8); color: #5a1a8a; }
+
+    .skin-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+    .skin-thumb {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      cursor: default;
+    }
+    .skin-thumb canvas {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      width: 52px; height: 52px;
+      border-radius: 8px;
+      border: 2px solid transparent;
+      transition: border-color .2s, transform .2s, filter .2s;
+    }
+    .skin-thumb.locked canvas {
+      filter: grayscale(1) brightness(.6) contrast(.8);
+    }
+    .skin-thumb.unlocked canvas {
+      border-color: #d4c8f0;
+    }
+    .skin-thumb.unlocked:hover canvas {
+      transform: scale(1.1);
+      border-color: #b0a0d8;
+    }
+    .skin-thumb .count-badge {
+      position: absolute;
+      top: -4px; right: -4px;
+      background: #f8d8b8;
+      color: #c87820;
+      font-size: 9px;
+      font-weight: 800;
+      border-radius: 10px;
+      padding: 1px 5px;
+      border: 1.5px solid #f8b880;
+      display: none;
+      line-height: 1.4;
+    }
+    .skin-thumb.has-count .count-badge { display: block; }
+    .skin-thumb .skin-name {
+      font-size: 7px;
+      color: var(--subtext);
+      text-align: center;
+      max-width: 56px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* ── Divider ────────────────────────────────────── */
+    .rarity-divider {
+      height: 2px;
+      background: var(--bg);
+      margin: 2px 0;
+    }
+
+    /* ── Toast ─────────────────────────────────────── */
+    #toast {
+      position: fixed;
+      bottom: 100px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #3a2a5a;
+      color: #fff;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 9px;
+      padding: 12px 22px;
+      border-radius: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .3s, transform .3s;
+      z-index: 999;
+      letter-spacing: 1px;
+      white-space: nowrap;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ── Responsive ─────────────────────────────────── */
+    @media (max-width: 700px) {
+      .app { grid-template-columns: 1fr; grid-template-rows: auto auto auto auto; }
+      .roll-section { grid-column: 1; }
+      .collection { max-height: 55vh; grid-row: auto; }
+      .skin-grid { grid-template-columns: repeat(5, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Stars -->
+<div id="stars-bg"></div>
+
+<div class="app">
+  <!-- Header -->
+  <header>
+    <h1>⚽ BALL ROLL</h1>
+    <p>Roll for pixel-art soccer skins • 49 unique balls to collect</p>
+  </header>
+
+  <!-- Main stage -->
+  <main class="stage">
+    <div class="result-area">
+      <div class="ball-display" id="ball-display">
+        <canvas id="result-canvas" width="32" height="32"></canvas>
+      </div>
+      <div class="result-new-badge" id="new-badge">✨ NEW!</div>
+      <div class="result-name" id="result-name">Press ROLL to start!</div>
+      <div class="result-rarity" id="result-rarity" style="background:var(--bg);color:var(--subtext);">— RARITY —</div>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-chip">Rolls: <span id="stat-rolls">0</span></div>
+      <div class="stat-chip">Collected: <span id="stat-collected">0</span>/49</div>
+      <div class="stat-chip">Duplicates: <span id="stat-dupes">0</span></div>
+    </div>
+  </main>
+
+  <!-- Collection sidebar -->
+  <aside class="collection">
+    <div class="col-header">
+      <h2>📦 Collection</h2>
+      <div class="col-progress">
+        <span id="col-count">0</span> / 49 unlocked
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+      </div>
+    </div>
+    <div id="col-body"></div>
+  </aside>
+
+  <!-- Roll section -->
+  <div class="roll-section">
+    <button id="roll-btn" onclick="doRoll()">⚽ ROLL!</button>
+    <p style="font-size:11px;color:var(--subtext);">Common 68% · Rare 21% · Epic 8% · Legendary 2.5% · Secret 0.5%</p>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  PIXEL ART PAINTER
+//  Draws 32×32 pixel art on a canvas element
+// ═══════════════════════════════════════════════════════════
+const P = (function() {
+  // Helper: fill a rect in pixel-space
+  function px(ctx, x, y, w, h, col) {
+    ctx.fillStyle = col;
+    ctx.fillRect(x, y, w, h);
+  }
+  // Draw a circle outline/fill in pixel-space
+  function circle(ctx, cx, cy, r, col) {
+    for (let y = 0; y < 32; y++) {
+      for (let x = 0; x < 32; x++) {
+        const dx = x - cx, dy = y - cy;
+        if (dx*dx + dy*dy <= r*r) { px(ctx,x,y,1,1,col); }
+      }
+    }
+  }
+  function ring(ctx, cx, cy, rOuter, rInner, col) {
+    for (let y = 0; y < 32; y++) {
+      for (let x = 0; x < 32; x++) {
+        const dx = x - cx, dy = y - cy;
+        const d2 = dx*dx + dy*dy;
+        if (d2 <= rOuter*rOuter && d2 >= rInner*rInner) { px(ctx,x,y,1,1,col); }
+      }
+    }
+  }
+  // Noise pixel scatter
+  function scatter(ctx, cx, cy, r, col, density, rng) {
+    for (let y = 0; y < 32; y++) {
+      for (let x = 0; x < 32; x++) {
+        const dx = x - cx, dy = y - cy;
+        if (dx*dx + dy*dy <= r*r && rng() < density) { px(ctx,x,y,1,1,col); }
+      }
+    }
+  }
+  return { px, circle, ring, scatter };
+})();
+
+// Seeded LCG RNG
+function lcg(seed) {
+  let s = seed;
+  return () => { s = (s * 1664525 + 1013904223) & 0xffffffff; return (s >>> 0) / 4294967296; };
+}
+
+// ═══════════════════════════════════════════════════════════
+//  SKIN DEFINITIONS
+// ═══════════════════════════════════════════════════════════
+const RARITY = {
+  common:    { label:'Common',    pct:68,  color:'#b8d4b8', dark:'#6a9e6a', cls:'common'    },
+  rare:      { label:'Rare',      pct:21,  color:'#b8ccf0', dark:'#4a7ad4', cls:'rare'      },
+  epic:      { label:'Epic',      pct:8,   color:'#e0b8f0', dark:'#9a4ad4', cls:'epic'      },
+  legendary: { label:'Legendary', pct:2.5, color:'#f0dca8', dark:'#c8940a', cls:'legendary' },
+  secret:    { label:'Secret',    pct:0.5, color:'#d8b8f8', dark:'#7a1ad4', cls:'secret'    },
+};
+
+// Each skin: { id, name, rarity, draw(ctx) }
+const SKINS = [];
+
+// ── COMMON (15) ────────────────────────────────────────────
+// Simple earth tones & solid colors with classic soccer patch pattern
+const commonDefs = [
+  { name:'Classic',       bg:'#f8f8f8', patch:'#222222', shine:'#ffffff' },
+  { name:'Meadow',        bg:'#a8e0a0', patch:'#3a7a30', shine:'#d8ffd0' },
+  { name:'Ocean',         bg:'#90c0f8', patch:'#1a50c0', shine:'#d0e8ff' },
+  { name:'Sunset',        bg:'#f8b880', patch:'#c04820', shine:'#ffe0c0' },
+  { name:'Cherry',        bg:'#f08080', patch:'#901828', shine:'#ffd0d0' },
+  { name:'Sky',           bg:'#b0d8f8', patch:'#3080c8', shine:'#e0f4ff' },
+  { name:'Lemon',         bg:'#f8f078', patch:'#909000', shine:'#fffff0' },
+  { name:'Lavender',      bg:'#d0b8f8', patch:'#5838a0', shine:'#f0e8ff' },
+  { name:'Mint',          bg:'#b0f0d0', patch:'#208858', shine:'#d8fff0' },
+  { name:'Peach',         bg:'#f8d0b0', patch:'#c07040', shine:'#fff0e0' },
+  { name:'Cream',         bg:'#f8f0d8', patch:'#c0a040', shine:'#fffcf0' },
+  { name:'Slate',         bg:'#c0c8d8', patch:'#404858', shine:'#e8ecf8' },
+  { name:'Rose',          bg:'#f8b0d0', patch:'#902858', shine:'#ffe8f4' },
+  { name:'Teal',          bg:'#80d8d8', patch:'#107878', shine:'#c8ffff' },
+  { name:'Amber',         bg:'#f8c840', patch:'#904800', shine:'#fff8c0' },
+];
+commonDefs.forEach((d, i) => {
+  SKINS.push({
+    id: `common_${i}`, name: d.name, rarity: 'common',
+    draw(ctx) {
+      const rng = lcg(i * 777 + 1);
+      // Ball base
+      P.circle(ctx, 15.5, 15.5, 13, d.bg);
+      // Shadow underside
+      P.ring(ctx, 15.5, 17, 13, 10, adjustAlpha(d.patch, 0.18));
+      // Classic hex patches (simplified to pentagons/squares for pixel art)
+      const patches = [
+        [15,8], [10,11],[20,11],[8,17],[22,17],[11,22],[19,22]
+      ];
+      patches.forEach(([px,py]) => {
+        const inBall = (px-15.5)**2 + (py-15.5)**2 < 11**2;
+        if (inBall) drawPatch(ctx, px, py, 3, d.patch);
+      });
+      // Shine
+      P.circle(ctx, 11, 10, 3, d.shine + 'aa');
+      // Outline
+      drawOutline(ctx, 15.5, 15.5, 13);
+    }
+  });
+});
+
+function adjustAlpha(hex, a) {
+  const alpha = Math.round(a*255).toString(16).padStart(2,'0');
+  return hex + alpha;
+}
+function drawPatch(ctx, cx, cy, r, col) {
+  for (let y = cy-r; y <= cy+r; y++) {
+    for (let x = cx-r; x <= cx+r; x++) {
+      if ((x-cx)**2 + (y-cy)**2 <= r**2) P.px(ctx,x,y,1,1,col);
+    }
+  }
+}
+function drawOutline(ctx, cx, cy, r) {
+  for (let y = 0; y < 32; y++) {
+    for (let x = 0; x < 32; x++) {
+      const d = Math.sqrt((x-cx)**2+(y-cy)**2);
+      if (d >= r-1 && d <= r+0.5) P.px(ctx,x,y,1,1,'#00000044');
+    }
+  }
+}
+
+// ── RARE (20) ─────────────────────────────────────────────
+const rareDefs = [
+  { name:'Gold Check',  fn: drawGoldCheck },
+  { name:'Silver Swirl',fn: drawSilverSwirl },
+  { name:'Camo',        fn: drawCamo },
+  { name:'Denim',       fn: drawDenim },
+  { name:'Marble',      fn: drawMarble },
+  { name:'Woodgrain',   fn: drawWoodgrain },
+  { name:'Candy',       fn: drawCandy },
+  { name:'Neon',        fn: drawNeon },
+  { name:'Chrome',      fn: drawChrome },
+  { name:'Copper',      fn: drawCopper },
+  { name:'Bronze',      fn: drawBronze },
+  { name:'Crystal',     fn: drawCrystal },
+  { name:'Forest',      fn: drawForest },
+  { name:'Desert',      fn: drawDesert },
+  { name:'Arctic',      fn: drawArctic },
+  { name:'Lava',        fn: drawLavaR },
+  { name:'Storm',       fn: drawStorm },
+  { name:'Pastel',      fn: drawPastelRainbow },
+  { name:'Holo',        fn: drawHolo },
+  { name:'Obsidian',    fn: drawObsidian },
+];
+rareDefs.forEach((d, i) => {
+  SKINS.push({ id:`rare_${i}`, name:d.name, rarity:'rare', draw: d.fn });
+});
+
+function drawGoldCheck(ctx) {
+  P.circle(ctx,15.5,15.5,13,'#f8e080');
+  for (let y=3;y<29;y++) for (let x=3;x<29;x++) {
+    if ((x-15.5)**2+(y-15.5)**2<=169) {
+      if ((Math.floor(x/4)+Math.floor(y/4))%2===0) P.px(ctx,x,y,1,1,'#c8a000');
+    }
+  }
+  P.circle(ctx,11,10,3,'#fff8c0aa');
+  drawOutline(ctx,15.5,15.5,13);
+}
+function drawSilverSwirl(ctx) {
+  P.circle(ctx,15.5,15.5,13,'#d8d8e8');
+  for (let y=3;y<29;y++) for (let x=3;x<29;x++) {
+    if ((x-15.5)**2+(y-15.5)**2<=169) {
+      const angle = Math.atan2(y-15.5,x-15.5)*3+Math.sqrt((x-15.5)**2+(y-15.5)**2)*0.8;
+      if (Math.sin(angle)>0.3) P.px(ctx,x,y,1,1,'#a0a0c0');
+    }
+  }
+  P.circle(ctx,11,10,3,'#ffffffaa');
+  drawOutline(ctx,15.5,15.5,13);
+}
+function drawCamo(ctx) {
+  const rng=lcg(999);
+  P.circle(ctx,15.5,15.5,13,'#8ab870');
+  for (let y=3;y<29;y++) for (let x=3;x<29;x++) {
+    if ((x-15.5)**2+(y-15.5)**2<=169) {
+      const n = Math.sin(x*0.9+rng()*2)*Math.cos(y*0.9+rng()*2);
+      if (n>0.2) P.px(ctx,x,y,1,1,'#507840');
+      else if (n<-0.3) P.px(ctx,x,y,1,1,'#c8b880');
+    }
+  }
+  P.circle(ctx,11,10,3,'#d8ffd0aa');
+  drawOutline(ctx,15.5,15.5,13);
+}
+function drawDenim(ctx) {
+  P.circle(ctx,15.5,15.5,13,'#6080c8');
+  for (let y=3;y<29;y++) for (let x=3;x<29;x++) {
+    if ((x-15.5)**2+(y-15.5)**2<=169) {
+      if ((x+y)%3===0) P.px(ctx,x,y,1,1,'#4060a8');
+      if (x%8===3&&y%5===1) P.px(ctx,x,y,1,1,'#8090d8');
+    }
+  }
+  P.circle(ctx,11,10,3,'#c0d0ffaa');
+  drawOutline(ctx,15.5,15.5,13);
+}
+function drawMarble(ctx) {
+  P.circle(ctx,15.5,15.5,13,'#e8e4f0');
+  for (let y=3;y<29;y++) for (let x=3;x<29;x++) {
+    if ((x-15.5)**2+(y-15.5)**2<=169) {
+      const v=Math.sin((x+y*0.5)*0.6)*Math.cos((x*0.3-y)*0.5);
+      if (v>0.5) P.px(ctx,x,y,1,1,'#b8a8d8');
+      else if (v<-0.6) P.px(ctx,x,y,1,1,'#d0c8e8');
+    }
+  }
+  P.circle(ctx,11,10,3,'#ffffffaa');
+  drawOutline(ctx,15.5,15.5,13);
+}
+function drawWoodgrain(ctx) {
+  P.circle(ctx,15.5,15.5,13,'#c89860');
+  for (let y=3;y<29;y++) for (let x=3;x<29;x++) {
+    if ((x-15.5)**2+(y-15.5)**2<=169) {
+      const r2=(x-15.5)**2+(y-15.5)**2;
+      if (Math.floor(Math.sqrt(r2))%3===0) P.px(ctx,x,y,1,1,'#a07040');
+    }
+  }
+  P.circle(ctx,11,10,3,'#ffe8c0aa');
+  drawOutline(ctx,15.5,15.5,13);
+}
+function drawCandy(ctx) {
+  P.circle(ctx,15.5,15.5,13,'#f8d0e8');
+  for (let y=3;y<29;y++) for (let x=3;x<29;x++) {
+    if ((x-15.5)**2+(y-15.5)**2<=169) {
+      const angle=Math.atan2(y-15.5,x-15.5);
+      const seg=Math.floor((angle+Math.PI)/(Math.PI*2/8));
+      const cols=['#f0a0c0','#f8d0e8','#a0d0f0','#f8d0e8'];
+      P.px(ctx,x,y,1,1,cols[seg%cols.length]);
+    }
+  }
+  P.circle(ctx,11,10,3,'#ffffffaa');
+  drawOutline(ctx,15.5,15.5,13);
+}
+function drawNeon(ctx) {
+  P.circle(ctx,15.5,15.5,13,'#182828');
+  for (let y=3;y<29;y++) for (let x=3;x<29;x++) {
+    if ((x-15.5)**2+(y-15.5)**2<=169) {
+      if (y%4===0) P.px(ctx,x,y,1,1,'#00f880');
+      else if (x%5===0) P.px(ctx,x,y,1,1,'#00d860');
+    }
+  }
+  P.circle(ctx,11,10,2,'#80ffe8aa');
+  drawOutline(ctx,15.5,15.5,13);
+}
+function drawChrome(ctx) {
+  for (let y=3;y<29;y++) for (let x=3;x<29;x++) {
+    if ((x-15.5)**2+(y-15.5)**2<=169) {
+      const v=Math.floor((y-3)/4);
+      const cols=['#e8e8f8','#c0c0d8','#d8d8f0','#a8a8c0','#d0d0e8','#f0f0ff'];
+      P.px(ctx,x,y,1,1,cols[v%cols.length]);
+    }
+  }
+  P.circle(ctx,11,10,3,'#ffffffaa');
+  drawOutline(ctx,15.5,15.5,13);
+}
+function drawCopper(ctx) {
+  P.circle(ctx,15.5,15.5,13,'#d08860');
+  for (let y=3;y<29;y++) for (let x=3;x<29;x++) {
+    if ((x-15.5)**2+(y-15.5)**2<=169) {
+      if ((x-y)%5===0) P.px(ctx,x,y,1,1,'#e8a070');
+      if ((x+y)%7===0) P.px(ctx,x,y,1,1,'#b06840');
+    }
+  }
+  P.circle(ctx,11,10,2,'#ffe0c0aa');
+  drawOutline(ctx,15.5,15.5,13);
+}
+function drawBronze(ctx) {
+  P.circle(ctx,15.5,15.5,13,'#b88840');
+  for (let y=3;y<29;y++) for (let x=3;x<29;x++) {
+    if ((x-15.5)**2+(y-15.5)**2<=169) {
+      if (x%6===y%4) P.px(ctx,x,y,1,1,'#d0a060');
+      else if (y%6===2) P.px(ctx,x,y,1,1,'#987020');
+    }
+  }
+  P.circle(ctx,11,10,2,'#fff8d0aa');
+  drawOutline(ctx,15.5,15.5,13);
+}
+function drawCrystal(ctx) {
+  P.circle(ctx,15.5,15.5,13,'#90d8f8');
+  for (let y=3;y<29;y++) for (let x=3;x<29;x++) {
+    if ((x-15.5)**2+(y-15.5)**2<=169) {
+      const v=Math.abs(Math.sin((x*0.5+y*0.5)*0.8));
+      P.px(ctx,x,y,1,1,`hsl(195,${60+v*30}%,${60+v*25}%)`);
+    }
+  }
+  P.circle(ctx,11,10,3,'#e8f8ffaa');
+  drawOutline(ctx,15.5,15.5,13);
+}
+function drawForest(ctx) {
+  P.circle(ctx,15.5,15.5,13,'#507040');
+  const rng=lcg(1234);
+  for (let y=3;y<29;y++) for (let x=3;x<29;x++) {
+    if ((x-15.5)**2+(y-15.5)**2<=169) {
+      if (rng()<0.12) P.px(ctx,x,y,1,1,'#80b060');
+      if (rng()<0.06) P.px(ctx,x,y,1,1,'#304828');
+    }
+  }
+  P.circle(ctx,11,10,2,'#c8ffc0aa');
+  drawOutline(ctx,15.5,15.5,13);
+}
+function drawDesert(ctx) {
+  P.circle(ctx,15.5,15.5,13,'#e8c880');
+  const rng=lcg(5678);
+  for (let y=3;y<29;y++) for (let x=3;x<29;x++) {
+    if ((x-15.5)**2+(y-15.5)**2<=169) {
+      if (rng()<0.08) P.px(ctx,x,y,1,1,'#c8a040');
+      if (y>20&&rng()<0.06) P.px(ctx,x,y,1,1,'#b89040');
+    }
+  }
+  P.circle(ctx,11,10,2,'#fff8d0aa');
+  drawOutline(ctx,15.5,15.5,13);
+}
+function drawArctic(ctx) {
+  P.circle(ctx,15.5,15.5,13,'#d8f0f8');
+  const rng=lcg(9012);
+  for (let y=3;y<29;y++) for (let x=3;x<29;x++) {
+    if ((x-15.5)**2+(y-15.5)**2<=169) {
+      if (rng()<0.1) P.px(ctx,x,y,1,1,'#b0d8f0');
+      if (rng()<0.04) P.px(ctx,x,y,1,1,'#ffffff');
+    }
+  }
+  P.circle(ctx,11,10,3,'#ffffffaa');
+  drawOutline(ctx,15.5,15.5,13);
+}
+function drawLavaR(ctx) {
+  P.circle(ctx,15.5,15.5,13,'#402010');
+  for (let y=3;y<29;y++) for (let x=3;x<29;x++) {
+    if ((x-15.5)**2+(y-15.5)**2<=169) {
+      const v=Math.sin(x*0.7)*Math.cos(y*0.5);
+      if (v>0.3) P.px(ctx,x,y,1,1,'#f86820');
+      else if (v>0) P.px(ctx,x,y,1,1,'#c03800');
+    }
+  }
+  P.circle(ctx,11,10,2,'#ffb080aa');
+  drawOutline(ctx,15.5,15.5,13);
+}
+function drawStorm(ctx) {
+  P.circle(ctx,15.5,15.5,13,'#304858');
+  for (let y=3;y<29;y++) for (let x=3;x<29;x++) {
+    if ((x-15.5)**2+(y-15.5)**2<=169) {
+      if ((x+y*2)%7<2) P.px(ctx,x,y,1,1,'#f8f0a0');
+      else if ((x*2-y)%9<2) P.px(ctx,x,y,1,1,'#6090c8');
+    }
+  }
+  P.circle(ctx,11,10,2,'#f0f8ffaa');
+  drawOutline(ctx,15.5,15.5,13);
+}
+function drawPastelRainbow(ctx) {
+  P.circle(ctx,15.5,15.5,13,'#f8f0f8');
+  for (let y=3;y<29;y++) for (let x=3;x<29;x++) {
+    if ((x-15.5)**2+(y-15.5)**2<=169) {
+      const angle=(Math.atan2(y-15.5,x-15.5)+Math.PI)/(Math.PI*2);
+      P.px(ctx,x,y,1,1,`hsl(${angle*360},60%,78%)`);
+    }
+  }
+  P.circle(ctx,11,10,3,'#ffffffaa');
+  drawOutline(ctx,15.5,15.5,13);
+}
+function drawHolo(ctx) {
+  P.circle(ctx,15.5,15.5,13,'#c8d8f8');
+  for (let y=3;y<29;y++) for (let x=3;x<29;x++) {
+    if ((x-15.5)**2+(y-15.5)**2<=169) {
+      const v=(Math.sin(x*0.6+y*0.4)*Math.cos(x*0.3-y*0.7)+1)/2;
+      P.px(ctx,x,y,1,1,`hsl(${v*280+160},65%,70%)`);
+    }
+  }
+  P.circle(ctx,11,10,3,'#ffffffaa');
+  drawOutline(ctx,15.5,15.5,13);
+}
+function drawObsidian(ctx) {
+  P.circle(ctx,15.5,15.5,13,'#1a1020');
+  for (let y=3;y<29;y++) for (let x=3;x<29;x++) {
+    if ((x-15.5)**2+(y-15.5)**2<=169) {
+      if (x%6===2&&y%7===3) P.px(ctx,x,y,1,1,'#604890');
+      if ((x+y)%8===4) P.px(ctx,x,y,1,1,'#301840');
+    }
+  }
+  P.circle(ctx,11,10,2,'#c0a0ffaa');
+  drawOutline(ctx,15.5,15.5,13);
+}
+
+// ── EPIC (10) ─────────────────────────────────────────────
+function drawEpicBase(ctx, col1, col2, col3, shinecol) {
+  P.circle(ctx,15.5,15.5,13,col1);
+  for (let y=3;y<29;y++) for (let x=3;x<29;x++) {
+    if ((x-15.5)**2+(y-15.5)**2<=169) {
+      const r2=(x-15.5)**2+(y-15.5)**2;
+      const angle=Math.atan2(y-15.5,x-15.5);
+      const v=Math.sin(angle*4+r2*0.15);
+      if (v>0.4) P.px(ctx,x,y,1,1,col2);
+      else if (v<-0.4) P.px(ctx,x,y,1,1,col3);
+    }
+  }
+  P.circle(ctx,11,10,3,shinecol);
+  drawOutline(ctx,15.5,15.5,13);
+}
+
+const epicDefs = [
+  { name:'Fire Ball',  fn(ctx){ drawEpicBase(ctx,'#d02010','#f87020','#401000','#ffb080aa') } },
+  { name:'Ice Shard',  fn(ctx){ drawEpicBase(ctx,'#80c8f0','#d8f0ff','#3090c8','#e8ffffff') } },
+  { name:'Thunder',    fn(ctx){ drawEpicBase(ctx,'#1a1a40','#f8f040','#8060f0','#fffff0aa') } },
+  { name:'Earth Core', fn(ctx){ drawEpicBase(ctx,'#805040','#c09060','#402010','#ffe0c0aa') } },
+  { name:'Whirlpool',  fn(ctx){
+    P.circle(ctx,15.5,15.5,13,'#103060');
+    for(let y=3;y<29;y++) for(let x=3;x<29;x++) {
+      if((x-15.5)**2+(y-15.5)**2<=169){
+        const a=Math.atan2(y-15.5,x-15.5);
+        const r=Math.sqrt((x-15.5)**2+(y-15.5)**2);
+        const v=Math.sin(a*5-r*0.8);
+        if(v>0.3) P.px(ctx,x,y,1,1,'#40d0f0');
+        else if(v>0) P.px(ctx,x,y,1,1,'#2090c0');
+      }
+    }
+    P.circle(ctx,11,10,2,'#c0f0ffaa');
+    drawOutline(ctx,15.5,15.5,13);
+  }},
+  { name:'Wind Spiral', fn(ctx){
+    P.circle(ctx,15.5,15.5,13,'#d0e8f8');
+    for(let y=3;y<29;y++) for(let x=3;x<29;x++) {
+      if((x-15.5)**2+(y-15.5)**2<=169){
+        const a=Math.atan2(y-15.5,x-15.5);
+        const r=Math.sqrt((x-15.5)**2+(y-15.5)**2);
+        if(Math.sin(a*6+r*0.5)>0.5) P.px(ctx,x,y,1,1,'#98c8f8');
+      }
+    }
+    P.circle(ctx,11,10,3,'#ffffffaa');
+    drawOutline(ctx,15.5,15.5,13);
+  }},
+  { name:'Shadow Void', fn(ctx){
+    P.circle(ctx,15.5,15.5,13,'#0a0818');
+    for(let y=3;y<29;y++) for(let x=3;x<29;x++) {
+      if((x-15.5)**2+(y-15.5)**2<=169){
+        const r=Math.sqrt((x-15.5)**2+(y-15.5)**2);
+        const a=Math.atan2(y-15.5,x-15.5);
+        if(Math.abs(Math.sin(a*3+r*0.4))>0.75) P.px(ctx,x,y,1,1,'#5020a0');
+        if(Math.abs(Math.sin(a*7-r*0.2))>0.85) P.px(ctx,x,y,1,1,'#8040d0');
+      }
+    }
+    P.circle(ctx,11,10,2,'#d0a0ffaa');
+    drawOutline(ctx,15.5,15.5,13);
+  }},
+  { name:'Light Beam',  fn(ctx){
+    P.circle(ctx,15.5,15.5,13,'#f8f0d0');
+    for(let y=3;y<29;y++) for(let x=3;x<29;x++) {
+      if((x-15.5)**2+(y-15.5)**2<=169){
+        const a=Math.atan2(y-15.5,x-15.5);
+        if(Math.abs(Math.sin(a*8))>0.6) P.px(ctx,x,y,1,1,'#f8d860');
+        if(Math.abs(Math.sin(a*8))>0.85) P.px(ctx,x,y,1,1,'#ffffff');
+      }
+    }
+    P.circle(ctx,11,10,4,'#ffffffdd');
+    drawOutline(ctx,15.5,15.5,13);
+  }},
+  { name:'Venom',      fn(ctx){ drawEpicBase(ctx,'#102010','#50d040','#801080','#a0f0a0aa') } },
+  { name:'Prism',      fn(ctx){
+    P.circle(ctx,15.5,15.5,13,'#ffffff');
+    for(let y=3;y<29;y++) for(let x=3;x<29;x++) {
+      if((x-15.5)**2+(y-15.5)**2<=169){
+        const a=Math.atan2(y-15.5,x-15.5);
+        const r=Math.sqrt((x-15.5)**2+(y-15.5)**2);
+        const h=(a+Math.PI)/(Math.PI*2)*360+r*6;
+        P.px(ctx,x,y,1,1,`hsl(${h},80%,65%)`);
+      }
+    }
+    P.circle(ctx,11,10,3,'#ffffffcc');
+    drawOutline(ctx,15.5,15.5,13);
+  }},
+];
+epicDefs.forEach((d,i) => {
+  SKINS.push({ id:`epic_${i}`, name:d.name, rarity:'epic', draw:d.fn });
+});
+
+// ── LEGENDARY (3) ─────────────────────────────────────────
+const legendaryDefs = [
+  { name:'Galaxy', fn(ctx){
+    P.circle(ctx,15.5,15.5,13,'#080820');
+    const rng=lcg(42);
+    // Stars
+    for(let y=3;y<29;y++) for(let x=3;x<29;x++) {
+      if((x-15.5)**2+(y-15.5)**2<=169){
+        if(rng()<0.07) P.px(ctx,x,y,1,1,'#ffffff');
+      }
+    }
+    // Nebula swirl
+    for(let y=3;y<29;y++) for(let x=3;x<29;x++) {
+      if((x-15.5)**2+(y-15.5)**2<=169){
+        const a=Math.atan2(y-15.5,x-15.5);
+        const r=Math.sqrt((x-15.5)**2+(y-15.5)**2);
+        const v=Math.sin(a*3-r*0.5+1);
+        if(v>0.5) P.px(ctx,x,y,1,1,'#5030a0aa');
+        if(v>0.8) P.px(ctx,x,y,1,1,'#8060d0');
+        const v2=Math.sin(a*2+r*0.4+2);
+        if(v2>0.6) P.px(ctx,x,y,1,1,'#d04080aa');
+        if(v2>0.85) P.px(ctx,x,y,1,1,'#f06090');
+      }
+    }
+    P.circle(ctx,11,10,2,'#e0d0ffaa');
+    drawOutline(ctx,15.5,15.5,13);
+  }},
+  { name:'Golden Sun', fn(ctx){
+    // Sun gradient
+    for(let y=3;y<29;y++) for(let x=3;x<29;x++) {
+      if((x-15.5)**2+(y-15.5)**2<=169){
+        const r=Math.sqrt((x-15.5)**2+(y-15.5)**2);
+        const t=1-r/13;
+        P.px(ctx,x,y,1,1,`hsl(${50-t*20},${95}%,${40+t*40}%)`);
+      }
+    }
+    // Corona rays
+    for(let y=3;y<29;y++) for(let x=3;x<29;x++) {
+      if((x-15.5)**2+(y-15.5)**2<=169){
+        const a=Math.atan2(y-15.5,x-15.5);
+        if(Math.abs(Math.sin(a*12))>0.85) P.px(ctx,x,y,1,1,'#fff8a0cc');
+      }
+    }
+    P.circle(ctx,11,10,4,'#ffffffcc');
+    drawOutline(ctx,15.5,15.5,13);
+  }},
+  { name:'Aurora', fn(ctx){
+    P.circle(ctx,15.5,15.5,13,'#050a18');
+    const rng=lcg(77);
+    // Stars
+    for(let y=3;y<29;y++) for(let x=3;x<29;x++) {
+      if((x-15.5)**2+(y-15.5)**2<=169&&rng()<0.05)
+        P.px(ctx,x,y,1,1,'#ffffff');
+    }
+    // Aurora waves
+    for(let y=3;y<29;y++) for(let x=3;x<29;x++) {
+      if((x-15.5)**2+(y-15.5)**2<=169){
+        const v=Math.sin(x*0.7+y*0.3)*Math.cos(y*0.5-x*0.2);
+        if(v>0.4) P.px(ctx,x,y,1,1,'#40f8a0cc');
+        if(v>0.65) P.px(ctx,x,y,1,1,'#00d080');
+        const v2=Math.sin(x*0.5-y*0.6+1.5)*Math.cos(x*0.4+y*0.2);
+        if(v2>0.5) P.px(ctx,x,y,1,1,'#8040f8cc');
+        if(v2>0.7) P.px(ctx,x,y,1,1,'#6020e0');
+      }
+    }
+    P.circle(ctx,11,10,2,'#c0fff0aa');
+    drawOutline(ctx,15.5,15.5,13);
+  }},
+];
+legendaryDefs.forEach((d,i) => {
+  SKINS.push({ id:`legendary_${i}`, name:d.name, rarity:'legendary', draw:d.fn });
+});
+
+// ── SECRET (1) ────────────────────────────────────────────
+SKINS.push({
+  id:'secret_0', name:'Universe Core', rarity:'secret',
+  draw(ctx){
+    // Deep space background
+    P.circle(ctx,15.5,15.5,13,'#000008');
+    const rng=lcg(13);
+    // Packed stars
+    for(let y=3;y<29;y++) for(let x=3;x<29;x++) {
+      if((x-15.5)**2+(y-15.5)**2<=169){
+        if(rng()<0.12) P.px(ctx,x,y,1,1,'#ffffff');
+        if(rng()<0.04) P.px(ctx,x,y,1,1,'#f0c080');
+        if(rng()<0.02) P.px(ctx,x,y,1,1,'#80c0ff');
+      }
+    }
+    // Cosmic swirl layers
+    for(let y=3;y<29;y++) for(let x=3;x<29;x++) {
+      if((x-15.5)**2+(y-15.5)**2<=169){
+        const a=Math.atan2(y-15.5,x-15.5);
+        const r=Math.sqrt((x-15.5)**2+(y-15.5)**2);
+        const v1=Math.sin(a*2-r*0.6+0.5);
+        if(v1>0.55) P.px(ctx,x,y,1,1,`hsl(${r*18},80%,55%)`);
+        const v2=Math.sin(a*3+r*0.4+1.2);
+        if(v2>0.6) P.px(ctx,x,y,1,1,`hsl(${200+r*12},75%,60%)`);
+        // Central white core
+        if(r<4) P.px(ctx,x,y,1,1,`hsl(${a*60},40%,${90-r*5}%)`);
+        if(r<2) P.px(ctx,x,y,1,1,'#ffffff');
+      }
+    }
+    drawOutline(ctx,15.5,15.5,13);
+  }
+});
+
+// ═══════════════════════════════════════════════════════════
+//  GAME STATE
+// ═══════════════════════════════════════════════════════════
+const state = {
+  rolls: 0,
+  dupes: 0,
+  counts: Object.fromEntries(SKINS.map(s => [s.id, 0])),
+};
+
+function getUnlocked() {
+  return Object.values(state.counts).filter(v=>v>0).length;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ROLL LOGIC
+// ═══════════════════════════════════════════════════════════
+const THRESHOLDS = [
+  { rarity:'common',    max: 68    },
+  { rarity:'rare',      max: 89    },
+  { rarity:'epic',      max: 97    },
+  { rarity:'legendary', max: 99.5  },
+  { rarity:'secret',    max: 100   },
+];
+
+function rollRarity() {
+  const r = Math.random() * 100;
+  for (const t of THRESHOLDS) {
+    if (r < t.max) return t.rarity;
+  }
+  return 'common';
+}
+
+function rollSkin() {
+  const rarity = rollRarity();
+  const pool = SKINS.filter(s => s.rarity === rarity);
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+// ═══════════════════════════════════════════════════════════
+//  CANVAS RENDERING HELPERS
+// ═══════════════════════════════════════════════════════════
+function renderSkin(skin, canvas) {
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0,0,32,32);
+  skin.draw(ctx);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  UI BUILD
+// ═══════════════════════════════════════════════════════════
+function buildCollection() {
+  const body = document.getElementById('col-body');
+  body.innerHTML = '';
+
+  const rarities = ['secret','legendary','epic','rare','common'];
+  rarities.forEach((rar, ri) => {
+    const group = SKINS.filter(s=>s.rarity===rar);
+    const section = document.createElement('div');
+    section.className = 'rarity-section';
+    section.id = `col-section-${rar}`;
+
+    const labelWrap = document.createElement('div');
+    const label = document.createElement('span');
+    label.className = `rarity-label ${rar}`;
+    const r = RARITY[rar];
+    label.textContent = `${r.label} ${r.pct}%`;
+    labelWrap.appendChild(label);
+    section.appendChild(labelWrap);
+
+    const grid = document.createElement('div');
+    grid.className = 'skin-grid';
+
+    group.forEach(skin => {
+      const thumb = document.createElement('div');
+      thumb.className = 'skin-thumb locked';
+      thumb.id = `thumb-${skin.id}`;
+
+      const c = document.createElement('canvas');
+      c.width = 32; c.height = 32;
+      renderSkin(skin, c);
+      thumb.appendChild(c);
+
+      const badge = document.createElement('div');
+      badge.className = 'count-badge';
+      badge.id = `badge-${skin.id}`;
+      badge.textContent = '×0';
+      thumb.appendChild(badge);
+
+      const nameEl = document.createElement('div');
+      nameEl.className = 'skin-name';
+      nameEl.textContent = skin.name;
+      thumb.appendChild(nameEl);
+
+      grid.appendChild(thumb);
+    });
+
+    section.appendChild(grid);
+
+    if (ri < rarities.length - 1) {
+      const div = document.createElement('div');
+      div.className = 'rarity-divider';
+      body.appendChild(section);
+      body.appendChild(div);
+    } else {
+      body.appendChild(section);
+    }
+  });
+}
+
+function updateThumb(skin) {
+  const thumb = document.getElementById(`thumb-${skin.id}`);
+  const badge = document.getElementById(`badge-${skin.id}`);
+  const count = state.counts[skin.id];
+  if (!thumb) return;
+  if (count > 0) {
+    thumb.classList.remove('locked');
+    thumb.classList.add('unlocked');
+    if (count > 1) {
+      thumb.classList.add('has-count');
+      badge.textContent = `×${count}`;
+    }
+  }
+}
+
+function updateStats() {
+  const unlocked = getUnlocked();
+  document.getElementById('stat-rolls').textContent = state.rolls;
+  document.getElementById('stat-collected').textContent = unlocked;
+  document.getElementById('stat-dupes').textContent = state.dupes;
+  document.getElementById('col-count').textContent = unlocked;
+  document.getElementById('progress-fill').style.width = `${(unlocked/49)*100}%`;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  ROLL ANIMATION
+// ═══════════════════════════════════════════════════════════
+let rolling = false;
+function doRoll() {
+  if (rolling) return;
+  rolling = true;
+
+  const btn = document.getElementById('roll-btn');
+  btn.disabled = true;
+  btn.classList.add('pressed');
+
+  // Pick skin
+  const skin = rollSkin();
+  const wasNew = state.counts[skin.id] === 0;
+  state.rolls++;
+  state.counts[skin.id]++;
+  if (!wasNew) state.dupes++;
+
+  // Animate
+  const display = document.getElementById('ball-display');
+  display.classList.add('rolling');
+
+  setTimeout(() => {
+    // Render result
+    const resultCanvas = document.getElementById('result-canvas');
+    renderSkin(skin, resultCanvas);
+
+    document.getElementById('result-name').textContent = skin.name;
+    const rarEl = document.getElementById('result-rarity');
+    rarEl.className = `result-rarity ${skin.rarity}`;
+    rarEl.textContent = RARITY[skin.rarity].label;
+
+    const newBadge = document.getElementById('new-badge');
+    if (wasNew) {
+      newBadge.classList.add('show');
+      showToast(`✨ NEW: ${skin.name}!`);
+    } else {
+      newBadge.classList.remove('show');
+    }
+
+    updateThumb(skin);
+    updateStats();
+
+    // Special flash for rare+
+    if (skin.rarity === 'legendary') showToast('🌟 LEGENDARY!');
+    else if (skin.rarity === 'secret') showToast('🌌 SECRET!!!');
+
+    display.classList.remove('rolling');
+    btn.disabled = false;
+    btn.classList.remove('pressed');
+    rolling = false;
+  }, 580);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  TOAST
+// ═══════════════════════════════════════════════════════════
+let toastTimer = null;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('show'), 2000);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  STAR GENERATOR
+// ═══════════════════════════════════════════════════════════
+function buildStars() {
+  const bg = document.getElementById('stars-bg');
+  for (let i=0; i<60; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    s.style.left = Math.random()*100+'%';
+    s.style.top  = Math.random()*100+'%';
+    s.style.setProperty('--dur', (2+Math.random()*4)+'s');
+    bg.appendChild(s);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════════
+buildStars();
+buildCollection();
+// Render a welcome ball on result canvas
+renderSkin(SKINS.find(s=>s.id==='common_0'), document.getElementById('result-canvas'));
+
+// Keyboard shortcut
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space' || e.code === 'Enter') {
+    e.preventDefault();
+    doRoll();
+  }
+});
+</script>
+</body>
+</html>
